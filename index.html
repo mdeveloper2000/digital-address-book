@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css">    
+    <title>Digital Address Book</title>
+    <style>
+        [v-cloak] {
+            display: none;
+        }
+        .note {
+            min-height: 300px;
+            max-width: 250px;
+        }
+        .note i {
+            cursor: pointer;
+        }
+        .table-actions {
+            white-space: nowrap;
+            width: 1%;
+        }
+        textarea {
+            resize: none;
+        }
+    </style>
+</head>
+
+<body class="bg-primary-subtle">
+    <div id="app" class="container mt-1" v-cloak>
+        <div class="text-bg-primary p-3 rounded fs-3 fw-bold text-center">Digital Address Book</div>
+        <ul class="nav nav-pills my-1" id="pills-tab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="pills-notes-tab" data-bs-toggle="pill" data-bs-target="#pills-notes" type="button" role="tab" aria-controls="pills-notes" aria-selected="true">
+                    <i class="bi bi-stickies-fill"></i> Notes
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="pills-contacts-tab" data-bs-toggle="pill" data-bs-target="#pills-contacts" type="button" role="tab" aria-controls="pills-contacts" aria-selected="false">
+                    <i class="bi bi-people-fill"></i> Contacts
+                </button>
+            </li>
+        </ul>
+        <div class="tab-content" id="pills-tabContent">
+            <div class="tab-pane fade show active" id="pills-notes" role="tabpanel" aria-labelledby="pills-notes-tab" tabindex="0">
+                <div class="container p-3 text-bg-light shadow-lg rounded">
+                    <div class="row">
+                        <div class="col-12 d-flex justify-content-between align-items-start">
+                            <div class="alert" :class="'alert-' + note_messages.type" v-if="note_messages">
+                                <i class="bi bi-info-circle"></i> {{ note_messages.message }}
+                            </div>
+                            <button class="btn btn-success" @click="showNewNoteForm=true" :disabled="notes.length >= 30">
+                                <i class="bi bi-sticky-fill"></i> Create Note
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="container w-50 mt-3" v-if="showNewNoteForm">
+                    <div class="row">
+                        <form method="post" @submit.prevent="saveNote" class="rounded p-3 bg-warning-subtle border border-info">
+                            <div class="mb-1">
+                                <textarea class="form-control" v-model="annotations" placeholder="Add a description to your note" rows="5" maxlength="150"></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <div class="form-text text-end">Characters remaining: {{ note_length }}/150</div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <button type="button" class="btn btn-danger" @click="showNewNoteForm=false; annotations=''">
+                                        <i class="bi bi-x-lg"></i> Cancel
+                                    </button>
+                                    <button type="submit" class="btn btn-success">
+                                        <i class="bi bi-floppy-fill"></i> Save
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <div class="container mt-3 mb-5">
+                    <div class="row d-flex align-items-center justify-content-center gap-3">
+                        <div v-for="note in notes" :key="note.id" class="note col-3 rounded bg-warning-subtle fw-bolder">
+                            <div class="row">
+                                <div class="col-12 text-end">
+                                    <i class="bi bi-trash-fill text-danger text-end" data-bs-title="Delete Note" @click="deleteNote(note.id)"></i>
+                                </div>
+                                <div class="col-12 p-2 text-break">{{ note.annotations }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="pills-contacts" role="tabpanel" aria-labelledby="pills-contacts-tab" tabindex="0">
+                <div class="container p-3 text-bg-light shadow-lg rounded">
+                    <div class="row">
+                        <div class="col-12 d-flex justify-content-between align-items-start">
+                            <div class="alert" :class="'alert-' + contact_messages.type" v-if="contact_messages.message">
+                                <i class="bi bi-info-circle"></i> {{ contact_messages.message }}
+                            </div>
+                            <select class="form-select w-auto" aria-label="Number of contacts to display" v-model="quantity">
+                                <option value="10">Show 10 contacts (default)</option>
+                                <option value="20">Show 20 contacts</option>
+                                <option value="30">Show 30 contacts</option>
+                                <option value="40">Show 40 contacts</option>
+                                <option value="50">Show 50 contacts</option>
+                            </select>
+                            <div class="input-group w-auto">
+                                <input type="text" class="form-control" v-model.trim="searchInput" placeholder="Search by name" />
+                                <button class="btn btn-sm btn-primary" type="button" @click="searchContacts" :disabled="!showContactsList">
+                                    <i class="bi bi-search"></i>
+                                </button>
+                            </div>
+                            <button class="btn btn-success" @click="showNewContactForm=true; showEditContact=false; showContactsList=false">
+                                <i class="bi bi-person-plus-fill"></i> New Contact
+                            </button>
+                        </div>
+                    </div>
+                    <div class="row" v-if="showContactsList">
+                        <table class="table table-primary table-hover">
+                            <thead>
+                                <tr class="table-success">
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Telephone</th>
+                                    <th scope="col">E-mail</th>
+                                    <th scope="col">Picture</th>
+                                    <th scope="col">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="contact in contacts" :key="contact.id">
+                                    <td>{{ contact.name }}</td>
+                                    <td>{{ contact.telephone }}</td>
+                                    <td class="text-break">{{ contact.email }}</td>
+                                    <td>
+                                        <img class="rounded" width="50" height="50" :src="`pictures/${contact.picture}`" :alt="contact.name" />
+                                    </td>
+                                    <td class="table-actions">
+                                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#showModal" data-bs-title="View Contact" @click="showContactModal(contact)">
+                                            <i class="bi bi-info-circle"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-info ms-2" data-bs-title="Edit Contact" @click="showEditContactForm(contact); showContactsList=false">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-danger ms-2" data-bs-toggle="modal" data-bs-target="#deleteModal" data-bs-title="Delete Contact" @click="showDeleteModal(contact.id, contact.picture)">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="container w-50 mt-3" v-if="showNewContactForm">
+                    <form method="post" @submit.prevent="saveContact" enctype="multipart/form-data" class="rounded p-3 bg-warning-subtle border border-info">
+                        <div class="mb-3">
+                            <h5 class="text-center border rounded text-bg-info p-1">New Contact</h5>
+                        </div>
+                        <div class="mb-3">
+                            <input type="text" class="form-control" v-model.trim="contact.name" placeholder="Name" maxlength="30" required />
+                        </div>
+                        <div class="mb-3">
+                            <input type="tel" class="form-control" v-model="contact.telephone" placeholder="Telephone" maxlength="15" required />
+                        </div>
+                        <div class="mb-3">
+                            <input type="email" class="form-control" v-model="contact.email" maxlength="50" placeholder="E-mail" required />
+                        </div>
+                        <div class="mb-3">
+                            <input type="file" class="form-control" @change="contact.picture = $event.target.files[0] || null" />
+                        </div>
+                        <div class="d-flex align-items-center justify-content-between">
+                            <button type="button" class="btn btn-danger" @click="showNewContactForm=false; showContactsList=true">
+                                <i class="bi bi-x-lg"></i> Cancel
+                            </button>
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-floppy-fill"></i> Save
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="container w-50 my-3" v-if="showEditContact">
+                    <form method="post" @submit.prevent="updateContact" enctype="multipart/form-data" class="rounded p-3 bg-warning-subtle border border-info">
+                        <input type="hidden" v-model.trim="contact.id" />
+                        <div class="mb-3">
+                            <h5 class="text-center border rounded text-bg-info p-1">Edit Contact</h5>
+                        </div>
+                        <div class="mb-3">
+                            <input type="text" class="form-control" v-model.trim="contact.name" placeholder="Name" maxlength="30" required />
+                        </div>
+                        <div class="mb-3">
+                            <input type="tel" class="form-control" v-model.trim="contact.telephone" placeholder="Telephone" maxlength="15" required />
+                        </div>
+                        <div class="mb-3">
+                            <input type="email" class="form-control" v-model.trim="contact.email" maxlength="50" placeholder="E-mail" required />
+                        </div>
+                        <div class="mb-3">
+                            <input type="file" class="form-control" @change="contact.picture = $event.target.files[0] || null" />
+                        </div>
+                        <div class="d-flex align-items-center justify-content-between">
+                            <button type="button" class="btn btn-danger" @click="showEditContact=false; showContactsList=true">
+                                <i class="bi bi-x-lg"></i> Cancel
+                            </button>
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-floppy2-fill"></i> Update
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal fade" id="showModal" tabindex="-1" v-show="showContact">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">
+                                    <i class="bi bi-info-circle-fill"></i> View Contact
+                                </h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body d-flex flex-column justify-content-center align-items-center">
+                                <img src="#" class="w-100 rounded" />
+                                <ul class="list-group w-100 mt-1 fs-5">
+                                    <li class="list-group-item list-group-item-primary text-break"></li>
+                                    <li class="list-group-item list-group-item-info text-break"></li>
+                                    <li class="list-group-item list-group-item-success text-break"></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal fade" id="deleteModal" tabindex="-1">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">
+                                    <i class="bi bi-trash-fill"></i> Delete Contact
+                                </h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body d-flex flex-column justify-content-center align-items-center">
+                                <p class="fs-5">
+                                    <i class="bi bi-exclamation-circle-fill text-warning"></i> Are you sure you want to delete this contact?
+                                </p>
+                                <img src="#" class="w-50 rounded" />
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                    <i class="bi bi-x-lg"></i> Cancel
+                                </button>
+                                <button type="button" class="btn btn-danger" @click="deleteContact($event.currentTarget.dataset.id, $event.currentTarget.dataset.picture)" data-bs-dismiss="modal">
+                                    <i class="bi bi-trash-fill"></i> Delete
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>    
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
+    <script src="./js/app.js"></script>
+</body>
+
+</html>
